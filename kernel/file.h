@@ -26,7 +26,7 @@ struct inode {
   short minor;
   short nlink;
   uint size;
-  uint addrs[NDIRECT+1];
+  uint addrs[NDIRECT+2];   // Data block addresses   (1 for the sinlge and one for the double)
 };
 
 // map major device number to device functions.
