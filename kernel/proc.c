@@ -132,6 +132,15 @@ found:
     return 0;
   }
 
+  // allocate a page and store the PID in it
+  if((p->pidpage = (struct usyscall *)kalloc()) == 0){ // if the kernel couldn't alolocate memory (failed)
+    freeproc(p);
+    release(&p->lock);
+    return 0;
+  }
+  memset(p->pidpage, 0, PGSIZE);
+  p->pidpage->pid = p->pid; // store the PID
+
   // An empty user page table.
   p->pagetable = proc_pagetable(p);
   if(p->pagetable == 0){
@@ -158,6 +167,11 @@ freeproc(struct proc *p)
   if(p->trapframe)
     kfree((void*)p->trapframe);
   p->trapframe = 0;
+
+  if(p->pidpage)
+    kfree((void*)p->pidpage); // returns the physical page to the kernel's free memory pool
+  p->pidpage = 0; // prevents pointing to the freed memory (clears the pointer)
+
   if(p->pagetable)
     proc_freepagetable(p->pagetable, p->sz);
   p->pagetable = 0;
@@ -202,6 +216,14 @@ proc_pagetable(struct proc *p)
     return 0;
   }
 
+  // map the shared PID page into user memory (read only), if failed -> undo earlier mapppings
+  if(mappages(pagetable, USYSCALL, PGSIZE, (uint64)(p->pidpage), PTE_R | PTE_U) < 0){ 
+    uvmunmap(pagetable, TRAPFRAME, 1, 0);
+    uvmunmap(pagetable, TRAMPOLINE, 1, 0);
+    uvmfree(pagetable, 0);
+    return 0;
+  }
+
   return pagetable;
 }
 
@@ -210,6 +232,7 @@ proc_pagetable(struct proc *p)
 void
 proc_freepagetable(pagetable_t pagetable, uint64 sz)
 {
+  uvmunmap(pagetable, USYSCALL, 1, 0); // removes the virtual mapping of pidpage before destroying the page table
   uvmunmap(pagetable, TRAMPOLINE, 1, 0);
   uvmunmap(pagetable, TRAPFRAME, 1, 0);
   uvmfree(pagetable, sz);
