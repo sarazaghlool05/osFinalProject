@@ -510,6 +510,26 @@ itrunc(struct inode *ip)
     ip->addrs[NDIRECT] = 0;
   }
 
+  if(ip->addrs[NDIRECT + 1]){ //check if double indirect block exists
+    bp = bread(ip->dev, ip->addrs[NDIRECT + 1]); //bn2rah 
+    a = (uint*)bp->data; //array of addresses of indirect blocks
+    for(i = 0; i < NINDIRECT; i++){
+      if(a[i]){ //fe address?
+        struct buf *bp2 = bread(ip->dev, a[i]);
+        uint *a2 = (uint*)bp2->data;
+        for(j = 0; j < NINDIRECT; j++){
+          if(a2[j]) 
+            bfree(ip->dev, a2[j]); //bfree data block
+        }
+        brelse(bp2); //hena b free indirect block zat nafso 
+        bfree(ip->dev, a[i]);
+      }
+    }
+    brelse(bp); //fel akher b2a h free doubly indirect block
+    bfree(ip->dev, ip->addrs[NDIRECT + 1]);
+    ip->addrs[NDIRECT + 1] = 0;
+  }
+
   ip->size = 0;
   iupdate(ip);
 }
