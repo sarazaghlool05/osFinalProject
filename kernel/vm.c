@@ -142,22 +142,39 @@ walkaddr(pagetable_t pagetable, uint64 va)
 
 
 #if defined(LAB_PGTBL) || defined(SOL_MMAP) || defined(SOL_COW)
+static void
+vmprint_walk(pagetable_t pagetable, int level, uint64 va_prefix)
+{
+    for(int i = 0; i < 512; i++){
+        pte_t pte = pagetable[i];
+
+        // Skip invalid entries
+        if((pte & PTE_V) == 0)
+            continue;
+
+        // Calculate this entry's virtual address
+        uint64 va = va_prefix | ((uint64)i << PXSHIFT(level));
+
+        // Extract physical address
+        uint64 pa = PTE2PA(pte);
+
+        // Print the entry and its current level
+        printf("level %d va %p: pte %p pa %p\n",
+               level, (void*)va, (void*)pte, (void*)pa);
+
+        // Recurse only for non-leaf entries
+        if(level > 0 &&
+           (pte & (PTE_R | PTE_W | PTE_X)) == 0){
+
+            vmprint_walk((pagetable_t)pa, level - 1, va);
+        }
+    }
+}
 void
 vmprint(pagetable_t pagetable) {
   printf("page table %p\n", (void*)pagetable);
 
-    for(int i = 0; i < 512; i++){
-        pte_t pte = pagetable[i];
-
-        if(pte & PTE_V){
-            uint64 va = (uint64)i << PXSHIFT(2);
-            uint64 pa = PTE2PA(pte);
-
-            printf(" ..%p: pte %p pa %p\n",
-                   (void*)va, (void*)pte, (void*)pa);
-        }
-    }
-
+  vmprint_walk(pagetable, 2, 0);
 }
 #endif
 
