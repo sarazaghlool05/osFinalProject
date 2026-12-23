@@ -158,9 +158,14 @@ vmprint_walk(pagetable_t pagetable, int level, uint64 va_prefix)
         // Extract physical address
         uint64 pa = PTE2PA(pte);
 
-        // Print the entry and its current level
-        printf("level %d va %p: pte %p pa %p\n",
-               level, (void*)va, (void*)pte, (void*)pa);
+        // print .. according to levels 
+        for(int d = 0; d < 3 - level; d++){
+            printf(" ..");
+        }
+        
+        // Print virtual address, PTE, and physical address
+        printf("%p: pte %p pa %p\n",
+               (void*)va, (void*)pte, (void*)pa);
 
         // Recurse only for non-leaf entries
         if(level > 0 &&
